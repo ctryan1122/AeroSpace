@@ -68,7 +68,7 @@ extension TilingContainer {
     }
 }
 
-enum Layout: String {
+enum Layout: String, CaseIterable {
     case tiles
     case accordion
 }

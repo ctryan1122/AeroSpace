@@ -9,12 +9,17 @@ struct ConfigCommand: Command {
         switch args.mode {
             case .getKey(let key):
                 return getKey(io, args: args, key: key)
+            case .setKey(let key, let value, let persist):
+                return setKey(io, key: key, operation: .parse(value), persist: persist)
+            case .toggleKey(let key, let persist):
+                return setKey(io, key: key, operation: .toggle, persist: persist)
             case .majorKeys:
-                let out = """
-                    .
-                    mode
-                    \(config.modes.keys.lazy.map { "mode.\($0).binding" }.joined(separator: "\n"))
-                    """
+                let rootKeys: [String] = switch buildConfigMap() {
+                    case .map(let map): map.keys.sorted()
+                    default: []
+                }
+                let out = (["."] + rootKeys + config.modes.keys.sorted().map { "mode.\($0).binding" })
+                    .joined(separator: "\n")
                 return .succ(io.out(out))
             case .allKeys:
                 let configMap = buildConfigMap()
@@ -78,6 +83,28 @@ extension String {
     }
 }
 
+@MainActor private func setKey(
+    _ io: CmdIo,
+    key: String,
+    operation: RuntimeConfigSetOperation,
+    persist: Bool,
+) -> BinaryExitCode {
+    let result = applyRuntimeConfigChange(keyPath: key, operation: operation)
+    let value: RuntimeConfigValue
+    switch result {
+        case .failure(let error): return .fail(io.err(error))
+        case .success(let it): value = it
+    }
+    io.out(value.describe)
+    if persist {
+        switch persistRuntimeConfigValue(keyPath: key, value: value) {
+            case .success: break
+            case .failure(let error): return .fail(io.err(error))
+        }
+    }
+    return .succ
+}
+
 extension ConfigMapValue {
     func find(keyPath: StrArrSlice) -> Result<ConfigMapValue, String> {
         if let key = keyPath.first {
@@ -135,17 +162,46 @@ extension Shell<any Command> {
         }
         return .map(["binding": .map(keyNotationToScript)])
     }
-    return .map(["mode": .map(mode)])
+    var root: [String: ConfigMapValue] = ["mode": .map(mode)]
+    for (keyPath, key) in runtimeConfigKeys {
+        insertConfigMapValue(
+            into: &root,
+            path: keyPath.split(separator: ".").map(String.init),
+            value: key.get(config).configMapValue,
+        )
+    }
+    return .map(root)
+}
+
+private func insertConfigMapValue(
+    into map: inout [String: ConfigMapValue],
+    path: [String],
+    value: ConfigMapValue,
+) {
+    guard let head = path.first else { return }
+    guard path.count > 1 else {
+        map[head] = value
+        return
+    }
+    var child: [String: ConfigMapValue]
+    switch map[head] {
+        case .map(let existing)?: child = existing
+        default: child = [:]
+    }
+    insertConfigMapValue(into: &child, path: Array(path.dropFirst()), value: value)
+    map[head] = .map(child)
 }
 
 enum ConfigScalarValue: Encodable {
     case string(String)
     case int(Int)
+    case bool(Bool)
 
     var describe: String {
         return switch self {
             case .string(let string): string
             case .int(let int): String(int)
+            case .bool(let bool): String(bool)
         }
     }
 
@@ -153,6 +209,7 @@ enum ConfigScalarValue: Encodable {
         let value: Encodable = switch self {
             case .string(let string): string
             case .int(let int): int
+            case .bool(let bool): bool
         }
         var container = encoder.singleValueContainer()
         try container.encode(value)

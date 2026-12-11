@@ -60,6 +60,20 @@ func doubleDashArg<Root: AeroAny>(mandatory: Bool) -> PosArgParser<Root, ()> {
     )
 }
 
+func newOptionalPosArgParser<Root, Value>(
+    _ keyPath: SendableWritableKeyPath<Root, Value?>,
+    _ parse: @escaping @Sendable (PosArgParserInput) -> ParsedCliArgs<Value>,
+) -> PosArgParser<Root, Value?> {
+    ArgParser(
+        keyPath,
+        { input in
+            guard input.index < input.args.count else { return .succ(nil, advanceBy: 0) }
+            return parse(input).map(Optional.init)
+        },
+        context: PosArgParserContext(argPlaceholderIfMandatory: nil),
+    )
+}
+
 func newMandatoryPosArgParser<Root, Value>(
     _ keyPath: SendableWritableKeyPath<Root, Lateinit<Value>>,
     _ parse: @escaping @Sendable (PosArgParserInput) -> ParsedCliArgs<Value>,

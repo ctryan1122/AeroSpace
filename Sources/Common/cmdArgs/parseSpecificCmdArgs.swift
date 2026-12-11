@@ -13,7 +13,7 @@ func parseSpecificCmdArgs<T: CmdArgs>(_ raw: T, _ args: StrArrSlice) -> ParsedCm
         switch (positionalOnly, arg) {
             case (false, "-h"), (false, "--help"):
                 return .help(T.info.help)
-            case (false, _) where arg.isCliDashFlag && !isResizeNegativeUnitsArg(raw, arg: arg):
+            case (false, _) where arg.isCliDashFlag && !isResizeNegativeUnitsArg(raw, arg: arg) && !isConfigSetNegativeValueArg(raw, arg: arg):
                 if let optionParser = T.parser.flags[arg] {
                     index += 1
                     if !encounteredFlags.insert(arg).inserted {
@@ -92,4 +92,11 @@ extension ArgParserProtocol where Root: Withable {
 private func isResizeNegativeUnitsArg(_ raw: any CmdArgs, arg: String) -> Bool {
     var iter = arg.makeIterator()
     return raw is ResizeCmdArgs && iter.next() == "-" && iter.next()?.isNumber == true
+}
+
+// `config set gaps.inner.horizontal -5` means "decrease by 5". Such a token would otherwise be
+// mistaken for an unknown CLI flag.
+private func isConfigSetNegativeValueArg(_ raw: any CmdArgs, arg: String) -> Bool {
+    guard let raw = raw as? ConfigCmdArgs, raw.action != nil, raw.valueToSet == nil else { return false }
+    return arg.count > 1 && arg.first == "-" && arg.dropFirst().allSatisfy(\.isNumber)
 }

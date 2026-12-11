@@ -79,6 +79,6 @@ enum ConfigVersion: Int, Comparable, CaseIterable, Sendable, CustomStringConvert
     var description: String { rawValue.description }
 }
 
-enum DefaultContainerOrientation: String {
+enum DefaultContainerOrientation: String, CaseIterable {
     case horizontal, vertical, auto
 }

@@ -2,7 +2,7 @@
 include::util/man-attributes.adoc[]
 :manname: aerospace-config
 // tag::purpose[]
-:manpurpose: Query AeroSpace config options
+:manpurpose: Query and change AeroSpace config options
 // end::purpose[]
 
 // =========================================================== Synopsis
@@ -13,6 +13,8 @@ aerospace config [-h|--help] --get <name> [--json] [--keys]
 aerospace config [-h|--help] --major-keys
 aerospace config [-h|--help] --all-keys
 aerospace config [-h|--help] --config-path
+aerospace config [-h|--help] set <name> <value> [--persist]
+aerospace config [-h|--help] toggle <name> [--persist]
 
 // end::synopsis[]
 
@@ -22,7 +24,17 @@ aerospace config [-h|--help] --config-path
 // tag::body[]
 {manpurpose}
 
-For now, only `mode.*` config options are supported
+The `set` and `toggle` arguments change settings of the running AeroSpace instance immediately.
+The change takes effect on the next layout pass. Runtime changes are lost on `reload-config`
+unless `--persist` is passed. `--persist` also updates the corresponding value in the config
+file, so the change survives config reloads and restarts.
+
+Integer settings accept absolute values (`10`) and relative values (`+5`, `-5`).
+Boolean settings accept `true`/`false` and can be flipped with `toggle`.
+List settings accept a comma-separated list of values.
+
+The `--get`, `--major-keys` and `--all-keys` flags work with both the runtime-changeable
+settings and `mode.*` key bindings.
 
 Under the hood, the config is represented as recursive data structure of maps, arrays, strings, and integers.
 
@@ -34,6 +46,9 @@ include::util/conditional-options-header.adoc[]
 
 -h, --help:: Print help
 --get <name>:: Get the value for a given key. You can inspect available keys with `--major-keys` or `--all-keys`
+set <name> <value>:: Change a config setting at runtime. Integer settings also accept relative values like `+5` or `-5`
+toggle <name>:: Flip a boolean config setting
+--persist:: Also write the change to the config file, so it survives config reloads and restarts
 --major-keys:: Print major keys
 --all-keys:: Print all available keys recursively
 --json:: Print result in JSON format
@@ -70,6 +85,18 @@ $ aerospace config --get mode.main.binding --json
   "alt-shift-m" : "move-node-to-workspace M",
   "alt-shift-t" : "move-node-to-workspace T",
 ...
+----
+* Bind keys that adjust inner gaps at runtime:
++
+----
+alt-shift-equal = 'config set gaps.inner.horizontal +5'
+alt-shift-minus = 'config set gaps.inner.horizontal -5'
+----
+* Toggle a boolean setting and persist the change in the config file:
++
+----
+$ aerospace config toggle focus-follows-mouse.enabled --persist
+true
 ----
 
 // end::body[]
