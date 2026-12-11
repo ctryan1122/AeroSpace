@@ -59,6 +59,13 @@ import Testing
         assertEquals(change(input, "title", .string("c")), "title = \"c\" # comment\n")
     }
 
+    @Test func testAlignmentPaddingIsPreserved() {
+        let input = "gaps.outer.top =        26\ngaps.outer.left =\t0\n"
+        var result = change(input, "gaps.outer.top", .int(31))
+        result = applyTomlValueChange(result, keyPath: ["gaps", "outer", "left"], value: .int(5))
+        assertEquals(result, "gaps.outer.top =        31\ngaps.outer.left =\t5\n")
+    }
+
     @Test func testFormatValues() {
         let input = "a = 1\nb = true\nc = \"x\"\nd = [\"A\", \"B\"]\n"
         var result = change(input, "a", .int(2))

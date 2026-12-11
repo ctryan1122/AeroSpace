@@ -62,7 +62,16 @@ func applyTomlValueChange(_ text: String, keyPath: [String], value: RuntimeConfi
                 break
             }
         }
-        let newLine = lines[index][..<assignment.valueStart] + " " + literal + valueEnd.line[tailStart...]
+        var valueBegin = assignment.valueStart
+        while valueBegin < lines[index].endIndex,
+              lines[index][valueBegin] == " " || lines[index][valueBegin] == "\t"
+        {
+            valueBegin = lines[index].index(after: valueBegin)
+        }
+        let spacing: String = valueBegin > assignment.valueStart
+            ? String(lines[index][assignment.valueStart..<valueBegin])
+            : " "
+        let newLine = lines[index][..<assignment.valueStart] + spacing + literal + valueEnd.line[tailStart...]
         lines.replaceSubrange(index ... valueEnd.endLine, with: [newLine])
         return lines.joined(separator: "\n")
     }
